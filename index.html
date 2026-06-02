@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VaultFlow — Secure Password Manager & Daily Journal</title>
+  <meta name="description" content="VaultFlow keeps your credentials encrypted and your memories private with client-side zero-knowledge encryption.">
+  <link rel="stylesheet" href="style.css">
+  <!-- Load Lucide icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body data-theme="dark">
+
+  <!-- Lock/Unlock Master Password Screen -->
+  <div id="lock-screen" class="lock-screen-overlay">
+    <div class="lock-screen-box glass-card">
+      <div class="lock-screen-logo">
+        <div class="lock-screen-logo-icon">
+          <i data-lucide="shield"></i>
+        </div>
+        <span class="lock-screen-logo-text">VaultFlow</span>
+      </div>
+
+      <!-- Setup Mode (First run) -->
+      <div id="setup-mode-section" style="display: none;">
+        <h2 style="font-size: 1.25rem; margin-bottom: 0.5rem;">Create Master Vault</h2>
+        <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem; line-height: 1.4;">
+          Set a master password. All passwords and daily notes will be encrypted using this key. 
+          <br><strong style="color: var(--danger)">Crucial: If you forget this password, your data is lost forever.</strong>
+        </p>
+        <form id="setup-form" class="modal-form">
+          <div class="form-group">
+            <label for="setup-password">Master Password</label>
+            <div class="form-input-wrapper">
+              <i data-lucide="key-round"></i>
+              <input type="password" id="setup-password" placeholder="Min. 8 characters" required minlength="8">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="setup-password-confirm">Confirm Password</label>
+            <div class="form-input-wrapper">
+              <i data-lucide="key-round"></i>
+              <input type="password" id="setup-password-confirm" placeholder="Repeat master password" required minlength="8">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-initialize-vault">
+            <i data-lucide="unlock"></i> Create Secure Vault
+          </button>
+        </form>
+      </div>
+
+      <!-- Unlock Mode -->
+      <div id="unlock-mode-section">
+        <h2 style="font-size: 1.25rem; margin-bottom: 0.5rem;">Vault Locked</h2>
+        <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
+          Enter your Master Password to decrypt and access your data.
+        </p>
+        <form id="unlock-form" class="modal-form">
+          <div class="form-group">
+            <label for="unlock-password">Master Password</label>
+            <div class="form-input-wrapper">
+              <i data-lucide="key-round"></i>
+              <input type="password" id="unlock-password" placeholder="Enter master password" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-unlock-vault">
+            <i data-lucide="unlock"></i> Decrypt Vault
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-reset-entire-vault" style="margin-top: 1rem; color: var(--danger); font-size: 0.8rem; padding: 0.4rem;">
+            <i data-lucide="trash-2"></i> Reset Vault (Deletes all data)
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Primary Dashboard Layout (Only visible when unlocked) -->
+  <div id="app-container">
+    
+    <!-- Sidebar Navigation -->
+    <aside>
+      <div class="logo-container">
+        <div class="logo-icon">
+          <i data-lucide="shield"></i>
+        </div>
+        <span class="logo-text">VaultFlow</span>
+      </div>
+
+      <nav>
+        <a id="nav-dashboard" class="active" onclick="appState.changeView('dashboard')">
+          <i data-lucide="layout-dashboard"></i> Dashboard
+        </a>
+        <a id="nav-passwords" onclick="appState.changeView('passwords')">
+          <i data-lucide="key-round"></i> Password Vault
+        </a>
+        <a id="nav-notes" onclick="appState.changeView('notes')">
+          <i data-lucide="notebook-pen"></i> Daily Notes
+        </a>
+        <a id="nav-settings" onclick="appState.changeView('settings')">
+          <i data-lucide="settings"></i> Settings
+        </a>
+      </nav>
+
+      <div class="user-profile">
+        <div class="user-avatar" id="avatar-letters">VF</div>
+        <div class="user-info">
+          <span class="user-name">Secure User</span>
+          <span class="user-status"><i data-lucide="shield-check" style="width: 12px; height: 12px; display: inline; color: var(--success);"></i> Vault Unlocked</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Container -->
+    <main>
+      
+      <!-- Top Header -->
+      <header>
+        <div>
+          <h2 id="view-title">Dashboard</h2>
+        </div>
+        <div class="header-actions">
+          <!-- Search Bar (Adapts contextually) -->
+          <div class="search-container">
+            <i data-lucide="search"></i>
+            <input type="text" id="global-search-input" placeholder="Search secure vault...">
+          </div>
+
+          <!-- Theme toggle -->
+          <button class="btn-icon" id="theme-toggle-btn" title="Toggle Theme">
+            <i data-lucide="sun" id="theme-sun-icon" style="display: none;"></i>
+            <i data-lucide="moon" id="theme-moon-icon"></i>
+          </button>
+
+          <!-- Lock Button -->
+          <button class="btn btn-secondary" id="btn-lock-vault-header">
+            <i data-lucide="lock"></i> Lock Vault
+          </button>
+        </div>
+      </header>
+
+      <!-- 1. DASHBOARD VIEW PANEL -->
+      <div id="view-dashboard" class="view-panel active-view">
+        <!-- Top Stats Grid -->
+        <div class="dashboard-grid">
+          <div class="glass-card stat-card">
+            <div class="stat-info">
+              <h3>Secure Logins</h3>
+              <p id="stat-logins-count">0</p>
+            </div>
+            <div class="stat-icon purple">
+              <i data-lucide="key-round"></i>
+            </div>
+          </div>
+          <div class="glass-card stat-card">
+            <div class="stat-info">
+              <h3>Security Health</h3>
+              <p id="stat-vault-score">100%</p>
+            </div>
+            <div class="stat-icon green" id="stat-vault-health-icon">
+              <i data-lucide="shield-check"></i>
+            </div>
+          </div>
+          <div class="glass-card stat-card">
+            <div class="stat-info">
+              <h3>Daily Reflections</h3>
+              <p id="stat-notes-count">0</p>
+            </div>
+            <div class="stat-icon pink">
+              <i data-lucide="notebook-pen"></i>
+            </div>
+          </div>
+          <div class="glass-card stat-card">
+            <div class="stat-info">
+              <h3>Today's Mood</h3>
+              <p id="stat-current-mood">—</p>
+            </div>
+            <div class="stat-icon blue">
+              <i data-lucide="smile"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detail Panels (Grid columns) -->
+        <div class="dashboard-details">
+          
+          <!-- Recent activity block -->
+          <div class="glass-card">
+            <h3><i data-lucide="history"></i> Recent Activity</h3>
+            <div id="dashboard-recent-activity" class="recent-activity-list">
+              <!-- Dynamically populated activity items -->
+              <p style="color: var(--text-muted); font-size: 0.9rem;">No recent activities logged in this session.</p>
+            </div>
+          </div>
+
+          <!-- Vault Security Meter Widget -->
+          <div class="glass-card security-health-wrapper">
+            <h3><i data-lucide="activity"></i> Password Analysis</h3>
+            <div class="circle-progress-container">
+              <svg class="circle-progress-svg" viewBox="0 0 140 140">
+                <circle class="circle-progress-bg" cx="70" cy="70" r="65"></circle>
+                <circle class="circle-progress-bar" id="security-health-circle" cx="70" cy="70" r="65"></circle>
+              </svg>
+              <div class="circle-percentage" id="security-health-percent">100%</div>
+            </div>
+            <div class="health-status-desc">
+              <span class="health-status-title" id="health-verdict-title">Strong Security</span>
+              <span class="health-status-sub" id="health-verdict-subtitle">No weak or compromised passwords found.</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 2. PASSWORDS VIEW PANEL -->
+      <div id="view-passwords" class="view-panel">
+        <div class="vault-controls">
+          <!-- Category Filters -->
+          <div class="filters-wrapper">
+            <button class="filter-btn active" onclick="passwordsModule.setCategoryFilter('all')">All Categories</button>
+            <button class="filter-btn" onclick="passwordsModule.setCategoryFilter('work')">Work</button>
+            <button class="filter-btn" onclick="passwordsModule.setCategoryFilter('personal')">Personal</button>
+            <button class="filter-btn" onclick="passwordsModule.setCategoryFilter('finance')">Finance</button>
+            <button class="filter-btn" onclick="passwordsModule.setCategoryFilter('social')">Social</button>
+          </div>
+
+          <!-- Add Button -->
+          <button class="btn btn-primary" id="btn-open-add-password-modal">
+            <i data-lucide="plus"></i> Add Password
+          </button>
+        </div>
+
+        <!-- Credentials Grid -->
+        <div class="credentials-grid" id="credentials-display-grid">
+          <!-- Filled dynamically by JavaScript -->
+        </div>
+      </div>
+
+      <!-- 3. DAILY NOTES VIEW PANEL -->
+      <div id="view-notes" class="view-panel">
+        <div class="journal-split-layout">
+          
+          <!-- Journal Sidebar navigation (Calendar + Notes list) -->
+          <div class="journal-sidebar">
+            
+            <!-- Calendar Card -->
+            <div class="glass-card calendar-card">
+              <div class="calendar-header">
+                <span class="calendar-month-title" id="calendar-header-title">June 2026</span>
+                <div class="calendar-arrows">
+                  <button class="btn-tiny" onclick="notesModule.prevMonth()"><i data-lucide="chevron-left"></i></button>
+                  <button class="btn-tiny" onclick="notesModule.nextMonth()"><i data-lucide="chevron-right"></i></button>
+                </div>
+              </div>
+              <div class="calendar-grid" id="calendar-grid-cells">
+                <!-- Dynamic calendar cells -->
+              </div>
+            </div>
+
+            <!-- List of Notes written -->
+            <div class="notes-sidebar-list" id="journal-sidebar-notes-list">
+              <!-- Populated by JavaScript -->
+            </div>
+
+          </div>
+
+          <!-- Journal Content Pane (Editor / View screen) -->
+          <div class="glass-card journal-editor-panel">
+            
+            <div class="editor-header-inputs">
+              <div class="editor-title-row">
+                <input type="text" id="note-editor-title" placeholder="Untitled Journal Entry" value="">
+                <div class="mood-tracker-container">
+                  <span class="mood-title-lbl">Mood:</span>
+                  <div class="mood-selector">
+                    <button class="mood-emoji-btn" data-mood="happy" title="Happy">😊</button>
+                    <button class="mood-emoji-btn" data-mood="calm" title="Calm">😌</button>
+                    <button class="mood-emoji-btn" data-mood="tired" title="Tired">🥱</button>
+                    <button class="mood-emoji-btn" data-mood="sad" title="Sad">😢</button>
+                    <button class="mood-emoji-btn" data-mood="stressed" title="Stressed">🤯</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="editor-meta-row">
+                <div class="editor-date-display">
+                  <i data-lucide="calendar"></i>
+                  <span id="note-editor-date-text">Tuesday, June 2nd, 2026</span>
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                  <button class="btn btn-secondary" id="btn-toggle-editor-preview">
+                    <i data-lucide="eye"></i> Preview
+                  </button>
+                  <button class="btn btn-primary" id="btn-save-note">
+                    <i data-lucide="check"></i> Save Note
+                  </button>
+                  <button class="btn btn-secondary" id="btn-delete-note" style="color: var(--danger)">
+                    <i data-lucide="trash-2"></i> Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Editing toolbar -->
+            <div class="editor-toolbar" id="note-formatting-toolbar">
+              <button class="toolbar-btn" data-format="bold" title="Bold"><b>B</b></button>
+              <button class="toolbar-btn" data-format="italic" title="Italic"><i>I</i></button>
+              <button class="toolbar-btn" data-format="header1" title="H1">H1</button>
+              <button class="toolbar-btn" data-format="header2" title="H2">H2</button>
+              <div class="editor-toolbar-separator"></div>
+              <button class="toolbar-btn" data-format="ul" title="Bullet List"><i data-lucide="list"></i></button>
+              <button class="toolbar-btn" data-format="quote" title="Quote"><i data-lucide="quote"></i></button>
+              <div class="editor-toolbar-separator"></div>
+              <button class="toolbar-btn" data-format="template-reflection" title="Template: Reflection"><i data-lucide="sparkles"></i> Reflections</button>
+              <button class="toolbar-btn" data-format="template-tasks" title="Template: Tasks"><i data-lucide="check-square"></i> Tasks</button>
+            </div>
+
+            <!-- Editor Input or Live Preview Display -->
+            <div class="editor-textarea-container">
+              <textarea id="note-editor-textarea" placeholder="Start typing your reflection for today... Use Markdown or the toolbar to format!"></textarea>
+              <div id="note-editor-preview" class="note-preview-div"></div>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 4. SETTINGS VIEW PANEL -->
+      <div id="view-settings" class="view-panel">
+        <div style="max-width: 600px; display: flex; flex-direction: column; gap: 1.5rem;">
+          
+          <div class="glass-card">
+            <h3 style="margin-bottom: 1rem;"><i data-lucide="shield-alert" style="color: var(--warning); display: inline; vertical-align: middle;"></i> Vault Reset</h3>
+            <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1.5rem; line-height: 1.5;">
+              Resetting your vault will delete the Master Password configuration and clear all encrypted credentials and notes from this browser. This action is irreversible.
+            </p>
+            <button class="btn btn-danger" id="btn-settings-reset-vault">
+              <i data-lucide="trash-2"></i> Wipe Vault Settings & Data
+            </button>
+          </div>
+
+          <div class="glass-card">
+            <h3 style="margin-bottom: 1rem;"><i data-lucide="info" style="color: var(--accent); display: inline; vertical-align: middle;"></i> About VaultFlow</h3>
+            <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 1rem;">
+              VaultFlow is designed as a localized zero-knowledge security application.
+            </p>
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+              <tr style="border-bottom: 1px solid var(--border-color);">
+                <td style="padding: 0.6rem 0; color: var(--text-muted);">Version</td>
+                <td style="padding: 0.6rem 0; text-align: right; font-weight: 600;">1.0.0</td>
+              </tr>
+              <tr style="border-bottom: 1px solid var(--border-color);">
+                <td style="padding: 0.6rem 0; color: var(--text-muted);">Cryptography</td>
+                <td style="padding: 0.6rem 0; text-align: right; font-weight: 600; color: var(--success);">Web Crypto API (PBKDF2 / AES-GCM 256-bit)</td>
+              </tr>
+              <tr>
+                <td style="padding: 0.6rem 0; color: var(--text-muted);">Storage Location</td>
+                <td style="padding: 0.6rem 0; text-align: right; font-weight: 600;">Local Browser Storage (Zero server synchronizations)</td>
+              </tr>
+            </table>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- ADD/EDIT CREDENTIAL MODAL DIALOG -->
+  <div id="password-modal" class="modal-overlay">
+    <div class="modal-content glass-card">
+      <div class="modal-header">
+        <h3 id="password-modal-title">Add Credential</h3>
+        <button class="btn-tiny" id="btn-close-password-modal"><i data-lucide="x"></i></button>
+      </div>
+      
+      <form id="password-form" class="modal-form">
+        <!-- Hidden input for edit item index tracking -->
+        <input type="hidden" id="pwd-edit-id" value="">
+
+        <div class="form-group">
+          <label for="pwd-title">Item Title / Website Name</label>
+          <div class="form-input-wrapper">
+            <i data-lucide="globe"></i>
+            <input type="text" id="pwd-title" placeholder="e.g. Google, GitHub, Netflix" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="pwd-username">Username or Email</label>
+          <div class="form-input-wrapper">
+            <i data-lucide="user"></i>
+            <input type="text" id="pwd-username" placeholder="e.g. user@gmail.com" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="pwd-password">Password</label>
+          <div class="form-input-wrapper">
+            <i data-lucide="lock"></i>
+            <input type="text" id="pwd-password" placeholder="Enter secure password" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="pwd-category">Category</label>
+          <div class="form-input-wrapper no-icon">
+            <select id="pwd-category">
+              <option value="personal">Personal</option>
+              <option value="work">Work</option>
+              <option value="finance">Finance</option>
+              <option value="social">Social</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="pwd-website-url">Website URL (Optional)</label>
+          <div class="form-input-wrapper">
+            <i data-lucide="link"></i>
+            <input type="url" id="pwd-website-url" placeholder="e.g. https://github.com">
+          </div>
+        </div>
+
+        <!-- Safe Password Generator Widget -->
+        <div class="generator-widget">
+          <div class="gen-row">
+            <label>Password Generator</label>
+            <button type="button" class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" id="btn-generate-password-gen">
+              <i data-lucide="refresh-cw" style="width: 12px; height: 12px;"></i> Generate
+            </button>
+          </div>
+          
+          <div class="gen-preview-row">
+            <div class="gen-output-box" id="generated-pwd-output">Click generate...</div>
+            <button type="button" class="btn btn-primary" style="padding: 0.5rem;" id="btn-apply-generated-password" title="Use this password">
+              <i data-lucide="check"></i> Use
+            </button>
+          </div>
+
+          <div class="form-group">
+            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-secondary);">
+              <span>Length: <strong id="gen-length-val">16</strong></span>
+            </div>
+            <input type="range" id="gen-length-slider" min="6" max="32" value="16" style="width: 100%; accent-color: var(--accent);">
+          </div>
+
+          <div class="gen-options-grid">
+            <label class="gen-check-option">
+              <input type="checkbox" id="gen-opt-upper" checked> Uppercase (A-Z)
+            </label>
+            <label class="gen-check-option">
+              <input type="checkbox" id="gen-opt-lower" checked> Lowercase (a-z)
+            </label>
+            <label class="gen-check-option">
+              <input type="checkbox" id="gen-opt-num" checked> Numbers (0-9)
+            </label>
+            <label class="gen-check-option">
+              <input type="checkbox" id="gen-opt-sym" checked> Symbols (!@#$)
+            </label>
+          </div>
+
+          <div class="strength-bar-container">
+            <div id="gen-strength-fill" class="strength-bar-fill"></div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 0.5rem;">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-password-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Credential</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST SYSTEM CONTAINER -->
+  <div class="toast-container" id="toast-notification-container"></div>
+
+  <!-- Javascript Modules -->
+  <script src="crypto.js"></script>
+  <script src="passwords.js"></script>
+  <script src="notes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
